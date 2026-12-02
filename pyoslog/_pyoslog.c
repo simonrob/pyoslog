@@ -1,7 +1,7 @@
+#include "Python.h"
+
 #include <os/log.h>
 #include <os/object.h>
-
-#include "Python.h"
 
 PyDoc_STRVAR(_pyoslog_doc,
              "Send messages to the macOS unified logging system. See: "
@@ -238,12 +238,12 @@ static struct PyModuleDef module_definition = {.m_base = PyModuleDef_HEAD_INIT,
                                                .m_doc = _pyoslog_doc,
                                                .m_size = -1,
                                                .m_methods = module_methods,
-                                               /* m_reload = */ NULL,
+                                               .m_slots = NULL,
                                                .m_traverse = NULL,
                                                .m_clear = NULL,
                                                .m_free = NULL};
 
-PyObject *PyInit__pyoslog(void) {
+PyMODINIT_FUNC PyInit__pyoslog(void) {
   // automatically sets an exception on failure
   PyObject *module = PyModule_Create(&module_definition);
   if (module == NULL) {

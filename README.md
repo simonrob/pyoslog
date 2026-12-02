@@ -118,7 +118,7 @@ As a result, pyoslog hardcodes all format strings to `"%{public}s"`.
 
 
 ## Testing
-The pyoslog module's tests require the [pyobjc OSLog framework wrappers](https://pypi.org/project/pyobjc-framework-OSLog/) and the [storeWithScope initialiser](https://developer.apple.com/documentation/oslog/oslogstore/3548057-storewithscope) in order to verify output so, as a result, can only be run on macOS 12 or later.
+The pyoslog module's tests require the [pyobjc OSLog framework wrappers](https://pypi.org/project/pyobjc-framework-OSLog/) and the [storeWithScope initialiser](https://developer.apple.com/documentation/oslog/oslogstore/3548057-storewithscope) in order to verify output so, as a result, the full test suite can only be run on macOS 12 or later (tests that do not verify output are run on all supported macOS versions).
 
 After installing the OSLog wrappers (via `python -m pip install pyobjc-framework-OSLog`), navigate to the [tests](https://github.com/simonrob/pyoslog/tree/main/tests) directory and run:
 
@@ -127,7 +127,8 @@ python -m unittest
 ```
 
 All of pyoslog's code is covered by tests, but please note that if Console.app is live-streaming messages, some tests may fail.
-See [`test_logging.py`](https://github.com/simonrob/pyoslog/blob/main/tests/test_logging.py#L99) for discussion about why this is the case.
+For full coverage, debug-level logging must be enabled (via `sudo log config --mode 'level:debug'` and `sudo log config --mode 'level:debug' --subsystem 'ac.robinson.pyoslog'`).
+See [`test_logging.py`](https://github.com/simonrob/pyoslog/blob/main/tests/test_logging.py#L98) for discussion about why this is the case.
 
 
 ## Alternatives

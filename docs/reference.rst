@@ -12,11 +12,11 @@ Log objects
 
 .. py:data:: pyoslog.OS_LOG_DEFAULT
     :type: os_log_t
-    :value: The shared disabled log.
+    :value: The shared default log.
 
 .. py:data:: pyoslog.OS_LOG_DISABLED
     :type: os_log_t
-    :value: The shared default log.
+    :value: The shared disabled log.
 
 Log levels/types
 ----------------

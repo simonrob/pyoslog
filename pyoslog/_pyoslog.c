@@ -200,6 +200,11 @@ PyMODINIT_FUNC PyInit__pyoslog(void) { // NOLINT(misc-use-internal-linkage)
     return NULL;
   }
 
+#if defined(Py_GIL_DISABLED) && !defined(Py_LIMITED_API)
+  // we don't hold any mutable state, and os_log is itself thread-safe, so this module is safe to use without the GIL
+  PyUnstable_Module_SetGIL(module, Py_MOD_GIL_NOT_USED);
+#endif
+
   // standard log types
   if (PyModule_AddIntConstant(module, "OS_LOG_TYPE_DEFAULT", OS_LOG_TYPE_DEFAULT) < 0 ||
       PyModule_AddIntConstant(module, "OS_LOG_TYPE_INFO", OS_LOG_TYPE_INFO) < 0 ||

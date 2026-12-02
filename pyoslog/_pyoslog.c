@@ -40,7 +40,7 @@ static int convert_log_object(PyObject *py_log, void *result) {
 static int convert_log_type(PyObject *py_type, void *result) {
   // reject bools (an int subclass) and non-int values (e.g., floats) rather than truncating them
   if (PyLong_Check(py_type) && !PyBool_Check(py_type)) {
-    long type = PyLong_AsLong(py_type);
+    const long type = PyLong_AsLong(py_type);
     if (type == -1 && PyErr_Occurred()) {
       if (!PyErr_ExceptionMatches(PyExc_OverflowError)) {
         return 0;
@@ -73,7 +73,7 @@ PyDoc_STRVAR(os_log_with_type_doc,
              "Sends a message at a specific logging level, such as default, info, debug, error, or fault, to the "
              "logging system. See: https://developer.apple.com/documentation/os/os_log_with_type");
 
-static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
+static PyObject *py_os_log_with_type(PyObject *Py_UNUSED(self), PyObject *args) {
   os_log_t log;
   os_log_type_t log_type;
   const char *log_message;
@@ -94,7 +94,7 @@ PyDoc_STRVAR(os_log_type_enabled_doc,
              "Returns a Boolean value that indicates whether the log can write messages with the specified log type. "
              "See: https://developer.apple.com/documentation/os/1643749-os_log_type_enabled");
 
-static PyObject *py_os_log_type_enabled(PyObject *self, PyObject *args) {
+static PyObject *py_os_log_type_enabled(PyObject *Py_UNUSED(self), PyObject *args) {
   os_log_t log;
   os_log_type_t log_type;
 
@@ -107,7 +107,7 @@ static PyObject *py_os_log_type_enabled(PyObject *self, PyObject *args) {
 }
 
 static void os_log_release(PyObject *capsule) {
-  os_log_t log = (os_log_t)PyCapsule_GetPointer(capsule, LOG_CAPSULE_NAME);
+  const os_log_t log = (os_log_t)PyCapsule_GetPointer(capsule, LOG_CAPSULE_NAME);
   if (log != NULL && log != OS_LOG_DEFAULT) {
     os_release(log);
   }
@@ -116,7 +116,7 @@ static void os_log_release(PyObject *capsule) {
 PyDoc_STRVAR(os_log_create_doc, "Creates a custom log object. See: "
                                 "https://developer.apple.com/documentation/os/1643744-os_log_create");
 
-static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
+static PyObject *py_os_log_create(PyObject *Py_UNUSED(self), PyObject *args) {
   const char *subsystem;
   const char *category;
 
@@ -125,7 +125,7 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  size_t subsystem_length = strlen(subsystem);
+  const size_t subsystem_length = strlen(subsystem);
   if (subsystem_length == 0) {
     PyErr_SetString(PyExc_ValueError, "subsystem string must not be empty");
     return NULL;
@@ -135,7 +135,7 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  size_t category_length = strlen(category);
+  const size_t category_length = strlen(category);
   if (category_length == 0) {
     PyErr_SetString(PyExc_ValueError, "category string must not be empty");
     return NULL;
@@ -145,7 +145,7 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  os_log_t log = os_log_create(subsystem, category);
+  const os_log_t log = os_log_create(subsystem, category);
   PyObject *capsule = PyCapsule_New(log, LOG_CAPSULE_NAME, os_log_release);
   if (capsule == NULL && log != NULL) {
     os_release(log); // the capsule now cannot release the log object for us
@@ -154,7 +154,7 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
 }
 
 // allow use of the OS_LOG_DEFAULT object
-static PyObject *py__get_os_log_default(PyObject *self, PyObject *Py_UNUSED(ignored)) {
+static PyObject *py__get_os_log_default(PyObject *Py_UNUSED(self), PyObject *Py_UNUSED(ignored)) {
   return PyCapsule_New(OS_LOG_DEFAULT, LOG_CAPSULE_NAME, os_log_release);
 }
 

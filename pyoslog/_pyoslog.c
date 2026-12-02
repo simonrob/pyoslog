@@ -30,24 +30,29 @@ static int convert_log_object(PyObject *py_log, void *result) {
   return 0;
 }
 
-// PyArg_ParseTuple "O&" converter for log types (see convert_log_object)
+// PyArg_ParseTuple "O&" converter: validates the value *before* casting, so that we can detect / reject invalid values
 static int convert_log_type(PyObject *py_type, void *result) {
-  int type;
-  if (!PyArg_Parse(py_type, "i", &type)) {
-    return 0; // automatically sets an exception on failure
-  }
-
-  os_log_type_t log_type = (os_log_type_t)type;
-  switch (log_type) {
-  case OS_LOG_TYPE_DEFAULT:
-  case OS_LOG_TYPE_INFO:
-  case OS_LOG_TYPE_DEBUG:
-  case OS_LOG_TYPE_ERROR:
-  case OS_LOG_TYPE_FAULT:
-    *(os_log_type_t *)result = log_type;
-    return 1;
-  default:
-    break;
+  // reject bools (an int subclass) and non-int values (e.g., floats) rather than truncating them
+  if (PyLong_Check(py_type) && !PyBool_Check(py_type)) {
+    long type = PyLong_AsLong(py_type);
+    if (type == -1 && PyErr_Occurred()) {
+      if (!PyErr_ExceptionMatches(PyExc_OverflowError)) {
+        return 0;
+      }
+      PyErr_Clear(); // don't report errors in converting; clear so that we report the TypeError below
+    } else {
+      switch (type) {
+      case OS_LOG_TYPE_DEFAULT:
+      case OS_LOG_TYPE_INFO:
+      case OS_LOG_TYPE_DEBUG:
+      case OS_LOG_TYPE_ERROR:
+      case OS_LOG_TYPE_FAULT:
+        *(os_log_type_t *)result = (os_log_type_t)type;
+        return 1;
+      default:
+        break;
+      }
+    }
   }
 
   PyErr_SetString(PyExc_TypeError,
@@ -149,8 +154,10 @@ static PyObject *py__get_os_log_default(PyObject *self, PyObject *Py_UNUSED(igno
   return PyCapsule_New(OS_LOG_DEFAULT, LOG_CAPSULE_NAME, os_log_release);
 }
 
-// TODO: are there any additional methods worth implementing?
-// https://opensource.apple.com/source/xnu/xnu-3789.21.4/libkern/os/log.h.auto.html
+// TODO: possible additions: signposts (os/signpost.h - names must also be string literals, so would need a fixed set),
+//  and constants for the special categories (e.g., OS_LOG_CATEGORY_POINTS_OF_INTEREST)
+//  see: // https://github.com/apple-oss-distributions/xnu/blob/main/libkern/os/log.h
+//  and (only available locally): $(xcrun --show-sdk-path)/usr/include/os/signpost.h
 static PyMethodDef module_methods[] = {
     {.ml_name = "os_log_with_type",
      .ml_meth = (PyCFunction)py_os_log_with_type,

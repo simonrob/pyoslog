@@ -140,11 +140,11 @@ There is also [os-signpost](https://pypi.org/project/os-signpost/), which uses `
 In addition, there are other options available if PyPI access is not seen as a constraint:
 
 - [apple_os_log_py](https://github.com/cedar101/apple_os_log_py)
-- [pymacoslog](https://github.com/douglas-carmichael/pymacoslog)
+- [pymacoslog](https://github.com/puppetlabs/pymacoslog)
 - [loggy](https://github.com/pointy-tools/loggy)
 
 Note that the [pyobjc](https://pyobjc.readthedocs.io/) module [OSLog](https://pypi.org/project/pyobjc-framework-OSLog/) is for _reading_ from the unified logging system rather than writing to it (and as a result is used for testing pyoslog).
-A `log.h` binding is on that project's [roadmap](https://github.com/ronaldoussoren/pyobjc/issues/377), but not yet implemented. 
+A `log.h` binding was previously on that project's [roadmap](https://github.com/ronaldoussoren/pyobjc/issues/377), but is no-longer planned. 
 
 
 ## License

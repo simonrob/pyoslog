@@ -12,39 +12,29 @@ PyDoc_STRVAR(_pyoslog_doc, "Send messages to the macOS unified logging system. S
 
 /* -------------------------------------------------------------------------- */
 
-PyDoc_STRVAR(os_log_with_type_doc, "Sends a message at a specific logging level, such as default, info, debug, error, "
-                                   "or fault, to the logging system. See: "
-                                   "https://developer.apple.com/documentation/os/os_log_with_type");
-
-static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
-  PyObject *py_log;
-  int type;
-  const char *log_message;
-
-  // automatically sets an exception on failure
-  if (!PyArg_ParseTuple(args, "Ois", &py_log, &type, &log_message)) {
-    return NULL;
+// PyArg_ParseTuple "O&" converter: returns 1 and sets *result on success, or returns 0 with an exception set on failure
+static int convert_log_object(PyObject *py_log, void *result) {
+  if (py_log == Py_None) {
+    *(os_log_t *)result = OS_LOG_DISABLED;
+    return 1;
   }
 
-  os_log_t log = NULL;
-  int type_error = 0;
-  int log_disabled = 0;
+  // PyCapsule_IsValid also guarantees that the stored pointer is not NULL
   if (PyCapsule_IsValid(py_log, LOG_CAPSULE_NAME)) {
-    if (!(log = (os_log_t)PyCapsule_GetPointer(py_log, LOG_CAPSULE_NAME))) {
-      type_error = 1;
-    }
-  } else {
-    if (py_log == Py_None) {
-      log_disabled = 1;
-    } else {
-      type_error = 1;
-    }
+    *(os_log_t *)result = (os_log_t)PyCapsule_GetPointer(py_log, LOG_CAPSULE_NAME);
+    return 1;
   }
 
-  if (type_error) {
-    PyErr_SetString(PyExc_TypeError, "invalid log_object - must be pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_DISABLED (== "
-                                     "None), or an object initialised with os_log_create");
-    return NULL;
+  PyErr_SetString(PyExc_TypeError, "invalid log_object - must be pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_DISABLED, "
+                                   "or an object created with pyoslog.os_log_create");
+  return 0;
+}
+
+// PyArg_ParseTuple "O&" converter for log types (see convert_log_object)
+static int convert_log_type(PyObject *py_type, void *result) {
+  int type;
+  if (!PyArg_Parse(py_type, "i", &type)) {
+    return 0; // automatically sets an exception on failure
   }
 
   os_log_type_t log_type = (os_log_type_t)type;
@@ -54,75 +44,55 @@ static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
   case OS_LOG_TYPE_DEBUG:
   case OS_LOG_TYPE_ERROR:
   case OS_LOG_TYPE_FAULT:
-    break;
+    *(os_log_type_t *)result = log_type;
+    return 1;
   default:
-    PyErr_SetString(PyExc_TypeError,
-                    "invalid log_type - must be one of pyoslog.OS_LOG_TYPE_DEFAULT, pyoslog.OS_LOG_TYPE_INFO, "
-                    "pyoslog.OS_LOG_TYPE_DEBUG, pyoslog.OS_LOG_TYPE_ERROR or pyoslog.OS_LOG_TYPE_FAULT");
+    break;
+  }
+
+  PyErr_SetString(PyExc_TypeError,
+                  "invalid log_type - must be one of pyoslog.OS_LOG_TYPE_DEFAULT, pyoslog.OS_LOG_TYPE_INFO, "
+                  "pyoslog.OS_LOG_TYPE_DEBUG, pyoslog.OS_LOG_TYPE_ERROR or pyoslog.OS_LOG_TYPE_FAULT");
+  return 0;
+}
+
+/* -------------------------------------------------------------------------- */
+
+PyDoc_STRVAR(os_log_with_type_doc,
+             "Sends a message at a specific logging level, such as default, info, debug, error, or fault, to the "
+             "logging system. See: https://developer.apple.com/documentation/os/os_log_with_type");
+
+static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
+  os_log_t log;
+  os_log_type_t log_type;
+  const char *log_message;
+
+  // automatically sets an exception on failure
+  if (!PyArg_ParseTuple(args, "O&O&s", convert_log_object, &log, convert_log_type, &log_type, &log_message)) {
     return NULL;
   }
 
   // TODO: can we support custom formats here? (must be constant strings - we could offer `%{public}s`/`%{private}s`
   //  as options? Or even a set of precompiled format options to allow for public/private mixing in the same message?)
   // note: empty string logging is no issue, and the platform automatically truncates messages >= 1024 characters
-  os_log_with_type(log_disabled ? OS_LOG_DISABLED : log, log_type, "%{public}s", log_message);
+  os_log_with_type(log, log_type, "%{public}s", log_message);
   Py_RETURN_NONE;
 }
 
-PyDoc_STRVAR(os_log_type_enabled_doc, "Returns a Boolean value that indicates whether the log can write messages with "
-                                      "the specified log type. See: "
-                                      "https://developer.apple.com/documentation/os/1643749-os_log_type_enabled");
+PyDoc_STRVAR(os_log_type_enabled_doc,
+             "Returns a Boolean value that indicates whether the log can write messages with the specified log type. "
+             "See: https://developer.apple.com/documentation/os/1643749-os_log_type_enabled");
 
 static PyObject *py_os_log_type_enabled(PyObject *self, PyObject *args) {
-  PyObject *py_log;
-  int type;
+  os_log_t log;
+  os_log_type_t log_type;
 
   // automatically sets an exception on failure
-  if (!PyArg_ParseTuple(args, "Oi", &py_log, &type)) {
+  if (!PyArg_ParseTuple(args, "O&O&", convert_log_object, &log, convert_log_type, &log_type)) {
     return NULL;
   }
 
-  os_log_t log = NULL;
-  int type_error = 0;
-  int log_disabled = 0;
-  if (PyCapsule_IsValid(py_log, LOG_CAPSULE_NAME)) {
-    if (!(log = (os_log_t)PyCapsule_GetPointer(py_log, LOG_CAPSULE_NAME))) {
-      type_error = 1;
-    }
-  } else {
-    if (py_log == Py_None) {
-      log_disabled = 1;
-    } else {
-      type_error = 1;
-    }
-  }
-
-  if (type_error) {
-    PyErr_SetString(PyExc_TypeError, "invalid log_object - must be pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_DISABLED (== "
-                                     "None), or an object initialised with pyoslog.os_log_create");
-    return NULL;
-  }
-
-  os_log_type_t log_type = (os_log_type_t)type;
-  switch (log_type) {
-  case OS_LOG_TYPE_DEFAULT:
-  case OS_LOG_TYPE_INFO:
-  case OS_LOG_TYPE_DEBUG:
-  case OS_LOG_TYPE_ERROR:
-  case OS_LOG_TYPE_FAULT:
-    break;
-  default:
-    PyErr_SetString(PyExc_TypeError,
-                    "invalid log_type - must be one of pyoslog.OS_LOG_TYPE_DEFAULT, pyoslog.OS_LOG_TYPE_INFO, "
-                    "pyoslog.OS_LOG_TYPE_DEBUG, pyoslog.OS_LOG_TYPE_ERROR or pyoslog.OS_LOG_TYPE_FAULT");
-    return NULL;
-  }
-
-  if (os_log_type_enabled(log_disabled ? OS_LOG_DISABLED : log, log_type)) {
-    Py_RETURN_TRUE;
-  } else {
-    Py_RETURN_FALSE;
-  }
+  return PyBool_FromLong(os_log_type_enabled(log, log_type));
 }
 
 static void os_log_release(PyObject *capsule) {

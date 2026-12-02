@@ -2,10 +2,16 @@
 
 #include <os/log.h>
 #include <os/object.h>
+#include <string.h>
 
 // log objects are passed to Python as capsules that wrap the native os_log_t pointer directly (which is never NULL);
 // OS_LOG_DISABLED is represented by None
 #define LOG_CAPSULE_NAME "os_log_t"
+
+// subsystem lengths > 249 bytes lead to error messages about read failures and no category value;
+// category lengths > 254 bytes lead to overflow and no category value
+#define MAX_SUBSYSTEM_LENGTH 249
+#define MAX_CATEGORY_LENGTH 254
 
 PyDoc_STRVAR(_pyoslog_doc, "Send messages to the macOS unified logging system. See: "
                            "https://developer.apple.com/documentation/os/os_log");
@@ -119,25 +125,23 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  // subsystem length > 249 characters leads to error messages about read failures and no category value
-  int subsystem_length = strlen(subsystem);
-  if (subsystem_length <= 0) {
+  size_t subsystem_length = strlen(subsystem);
+  if (subsystem_length == 0) {
     PyErr_SetString(PyExc_ValueError, "subsystem string must not be empty");
     return NULL;
   }
-  if (subsystem_length > 249) {
-    PyErr_SetString(PyExc_ValueError, "subsystem string must be less than 250 characters in length");
+  if (subsystem_length > MAX_SUBSYSTEM_LENGTH) {
+    PyErr_SetString(PyExc_ValueError, "subsystem string must be at most 249 bytes in length (when UTF-8 encoded)");
     return NULL;
   }
 
-  // category length > 254 characters leads to overflow and no category value
-  int category_length = strlen(category);
-  if (category_length <= 0) {
+  size_t category_length = strlen(category);
+  if (category_length == 0) {
     PyErr_SetString(PyExc_ValueError, "category string must not be empty");
     return NULL;
   }
-  if (category_length > 254) {
-    PyErr_SetString(PyExc_ValueError, "category string must be less than 254 characters in length");
+  if (category_length > MAX_CATEGORY_LENGTH) {
+    PyErr_SetString(PyExc_ValueError, "category string must be at most 254 bytes in length (when UTF-8 encoded)");
     return NULL;
   }
 

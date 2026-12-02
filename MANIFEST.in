@@ -1,1 +1,4 @@
 include README.md LICENSE
+# always include the extension source, regardless of the platform we build on
+include pyoslog/*.c
+recursive-include tests *.py

@@ -1,3 +1,4 @@
+import gc
 import os
 import sys
 import unittest
@@ -96,6 +97,22 @@ class TestSetup(unittest.TestCase):
         log = pyoslog.os_log_create(pyoslog_test_globals.MAX_SUBSYSTEM_LENGTH * 'p',
                                     pyoslog_test_globals.MAX_CATEGORY_LENGTH * 'p')
         self.assertIsInstance(log, pyoslog_core.os_log_t)
+
+    def test_os_log_create_release(self):
+        # log objects are released when garbage collected - ensure that large-scale creating and discarding works
+        for i in range(1000):
+            log = pyoslog.os_log_create(pyoslog_test_globals.LOG_SUBSYSTEM, 'category-%d' % i)
+            pyoslog.os_log_type_enabled(log, pyoslog.OS_LOG_TYPE_DEFAULT)
+            del log
+        gc.collect()
+
+        # the shared default log object is never released, so must remain usable after its wrapper is discarded
+        import _pyoslog
+        # noinspection PyProtectedMember
+        default_log = _pyoslog._get_os_log_default()
+        del default_log
+        gc.collect()
+        pyoslog.os_log_type_enabled(pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_TYPE_DEFAULT)
 
 
 if __name__ == '__main__':

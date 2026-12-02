@@ -3,6 +3,10 @@
 #include <os/log.h>
 #include <os/object.h>
 
+// log objects are passed to Python as capsules that wrap the native os_log_t pointer directly (which is never NULL);
+// OS_LOG_DISABLED is represented by None
+#define LOG_CAPSULE_NAME "os_log_t"
+
 PyDoc_STRVAR(_pyoslog_doc, "Send messages to the macOS unified logging system. See: "
                            "https://developer.apple.com/documentation/os/os_log");
 
@@ -22,11 +26,11 @@ static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  os_log_t *log;
+  os_log_t log = NULL;
   int type_error = 0;
   int log_disabled = 0;
-  if (PyCapsule_IsValid(py_log, "os_log_t")) {
-    if (!(log = (os_log_t *)PyCapsule_GetPointer(py_log, "os_log_t"))) {
+  if (PyCapsule_IsValid(py_log, LOG_CAPSULE_NAME)) {
+    if (!(log = (os_log_t)PyCapsule_GetPointer(py_log, LOG_CAPSULE_NAME))) {
       type_error = 1;
     }
   } else {
@@ -58,9 +62,10 @@ static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  // TODO: can we support custom formats here? (must be constant strings)
+  // TODO: can we support custom formats here? (must be constant strings - we could offer `%{public}s`/`%{private}s`
+  //  as options? Or even a set of precompiled format options to allow for public/private mixing in the same message?)
   // note: empty string logging is no issue, and the platform automatically truncates messages >= 1024 characters
-  os_log_with_type(log_disabled ? OS_LOG_DISABLED : *log, log_type, "%{public}s", log_message);
+  os_log_with_type(log_disabled ? OS_LOG_DISABLED : log, log_type, "%{public}s", log_message);
   Py_RETURN_NONE;
 }
 
@@ -77,11 +82,11 @@ static PyObject *py_os_log_type_enabled(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  os_log_t *log;
+  os_log_t log = NULL;
   int type_error = 0;
   int log_disabled = 0;
-  if (PyCapsule_IsValid(py_log, "os_log_t")) {
-    if (!(log = (os_log_t *)PyCapsule_GetPointer(py_log, "os_log_t"))) {
+  if (PyCapsule_IsValid(py_log, LOG_CAPSULE_NAME)) {
+    if (!(log = (os_log_t)PyCapsule_GetPointer(py_log, LOG_CAPSULE_NAME))) {
       type_error = 1;
     }
   } else {
@@ -113,23 +118,18 @@ static PyObject *py_os_log_type_enabled(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  if (os_log_type_enabled(log_disabled ? OS_LOG_DISABLED : *log, log_type)) {
+  if (os_log_type_enabled(log_disabled ? OS_LOG_DISABLED : log, log_type)) {
     Py_RETURN_TRUE;
   } else {
     Py_RETURN_FALSE;
   }
 }
 
-static void os_log_release(PyObject *args) {
-  os_log_t *log;
-  if (!(log = (os_log_t *)PyCapsule_GetPointer(args, "os_log_t"))) {
-    return;
+static void os_log_release(PyObject *capsule) {
+  os_log_t log = (os_log_t)PyCapsule_GetPointer(capsule, LOG_CAPSULE_NAME);
+  if (log != NULL && log != OS_LOG_DEFAULT) {
+    os_release(log);
   }
-
-  if (*log != OS_LOG_DEFAULT) {
-    os_release(*log);
-  }
-  PyMem_Free(log);
 }
 
 PyDoc_STRVAR(os_log_create_doc, "Creates a custom log object. See: "
@@ -166,23 +166,17 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  os_log_t *log = (os_log_t *)PyMem_Malloc(sizeof(os_log_t *));
-  if (log == NULL) {
-    return PyErr_NoMemory();
+  os_log_t log = os_log_create(subsystem, category);
+  PyObject *capsule = PyCapsule_New(log, LOG_CAPSULE_NAME, os_log_release);
+  if (capsule == NULL && log != NULL) {
+    os_release(log); // the capsule now cannot release the log object for us
   }
-
-  *log = os_log_create(subsystem, category);
-  return PyCapsule_New(log, "os_log_t", os_log_release);
+  return capsule;
 }
 
 // allow use of the OS_LOG_DEFAULT object
 static PyObject *py__get_os_log_default(PyObject *self, PyObject *Py_UNUSED(ignored)) {
-  os_log_t *log = (os_log_t *)PyMem_Malloc(sizeof(os_log_t *));
-  if (log == NULL) {
-    return PyErr_NoMemory();
-  }
-  *log = OS_LOG_DEFAULT;
-  return PyCapsule_New(log, "os_log_t", os_log_release);
+  return PyCapsule_New(OS_LOG_DEFAULT, LOG_CAPSULE_NAME, os_log_release);
 }
 
 // TODO: are there any additional methods worth implementing?

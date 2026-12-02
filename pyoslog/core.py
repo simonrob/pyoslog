@@ -47,6 +47,14 @@ OS_LOG_TYPE_ERROR = _pyoslog.OS_LOG_TYPE_ERROR  # type: int
 OS_LOG_TYPE_FAULT = _pyoslog.OS_LOG_TYPE_FAULT  # type: int
 
 
+def _get_native_log_object(log_object: os_log_t) -> Any:
+    # the native module validates the object it receives, but we need to check that we have an os_log_t to unwrap
+    if not isinstance(log_object, os_log_t):
+        raise TypeError('invalid log_object - must be pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_DISABLED, or an object '
+                        'created with pyoslog.os_log_create')
+    return log_object._log_object
+
+
 def os_log_create(subsystem: str, category: str) -> os_log_t:
     """Creates a custom log object.
     See the `native method documentation <https://developer.apple.com/documentation/os/1643744-os_log_create>`_."""
@@ -57,8 +65,8 @@ def os_log_create(subsystem: str, category: str) -> os_log_t:
 def os_log_type_enabled(log_object: os_log_t, log_type: int) -> bool:
     """Returns a ``bool`` value that indicates whether the log can write messages with the specified log type. See the
     `native method documentation <https://developer.apple.com/documentation/os/1643749-os_log_type_enabled>`__."""
-    # noinspection PyProtectedMember,PyUnresolvedReferences
-    return _pyoslog.os_log_type_enabled(log_object._log_object, log_type)
+    # noinspection PyUnresolvedReferences
+    return _pyoslog.os_log_type_enabled(_get_native_log_object(log_object), log_type)
 
 
 def os_log_info_enabled(log_object: os_log_t) -> bool:
@@ -76,8 +84,8 @@ def os_log_debug_enabled(log_object: os_log_t) -> bool:
 def os_log_with_type(log_object: os_log_t, log_type: int, *message: Any) -> None:
     """Sends a message at a specified level, such as default, info, debug, error or fault, to the logging system.
     See the `native method documentation <https://developer.apple.com/documentation/os/os_log_with_type>`__."""
-    # noinspection PyProtectedMember,PyUnresolvedReferences
-    return _pyoslog.os_log_with_type(log_object._log_object, log_type, ' '.join(map(str, message)))
+    # noinspection PyUnresolvedReferences
+    return _pyoslog.os_log_with_type(_get_native_log_object(log_object), log_type, ' '.join(map(str, message)))
 
 
 def os_log(log_object: os_log_t, *message: Any) -> None:

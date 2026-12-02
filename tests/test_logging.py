@@ -23,6 +23,9 @@ class TestValidation(unittest.TestCase):
         self.valid_log_objects = [pyoslog.OS_LOG_DISABLED, pyoslog.OS_LOG_DEFAULT, self.log]
 
     def test_os_log_type_enabled(self):
+        for invalid_object in pyoslog_test_globals.INVALID_LOG_OBJECTS:
+            for log_type in list(pyoslog_test_globals.TestLogTypes) + pyoslog_test_globals.INVALID_LOG_TYPES:
+                self.assertRaises(TypeError, pyoslog.os_log_type_enabled, invalid_object, log_type)
         for log_object in self.valid_log_objects:
             for invalid_type in pyoslog_test_globals.INVALID_LOG_TYPES:
                 self.assertRaises(TypeError, pyoslog.os_log_type_enabled, log_object, invalid_type)
@@ -36,6 +39,9 @@ class TestValidation(unittest.TestCase):
 
     def test_os_log_with_type(self):
         sent_message = 'TypeError: this message should never be sent'
+        for invalid_object in pyoslog_test_globals.INVALID_LOG_OBJECTS:
+            for log_type in list(pyoslog_test_globals.TestLogTypes) + pyoslog_test_globals.INVALID_LOG_TYPES:
+                self.assertRaises(TypeError, pyoslog.os_log_with_type, invalid_object, log_type, sent_message)
         for log_object in self.valid_log_objects:
             for invalid_type in pyoslog_test_globals.INVALID_LOG_TYPES:
                 # note: invalid types must raise an exception even when the message would not be sent

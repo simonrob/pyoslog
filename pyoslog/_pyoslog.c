@@ -27,7 +27,7 @@ static int convert_log_object(PyObject *py_log, void *result) {
 
   // PyCapsule_IsValid also guarantees that the stored pointer is not NULL
   if (PyCapsule_IsValid(py_log, LOG_CAPSULE_NAME)) {
-    *(os_log_t *)result = (os_log_t)PyCapsule_GetPointer(py_log, LOG_CAPSULE_NAME);
+    *(os_log_t *)result = PyCapsule_GetPointer(py_log, LOG_CAPSULE_NAME);
     return 1;
   }
 
@@ -107,7 +107,7 @@ static PyObject *py_os_log_type_enabled(PyObject *Py_UNUSED(self), PyObject *arg
 }
 
 static void os_log_release(PyObject *capsule) {
-  const os_log_t log = (os_log_t)PyCapsule_GetPointer(capsule, LOG_CAPSULE_NAME);
+  const os_log_t log = PyCapsule_GetPointer(capsule, LOG_CAPSULE_NAME);
   if (log != NULL && log != OS_LOG_DEFAULT) {
     os_release(log);
   }
@@ -182,15 +182,15 @@ static PyMethodDef module_methods[] = {
     {.ml_name = NULL} /* sentinel */
 };
 
-static struct PyModuleDef module_definition = {.m_base = PyModuleDef_HEAD_INIT,
-                                               .m_name = "_pyoslog",
-                                               .m_doc = _pyoslog_doc,
-                                               .m_size = -1,
-                                               .m_methods = module_methods,
-                                               .m_slots = NULL,
-                                               .m_traverse = NULL,
-                                               .m_clear = NULL,
-                                               .m_free = NULL};
+static PyModuleDef module_definition = {.m_base = PyModuleDef_HEAD_INIT,
+                                        .m_name = "_pyoslog",
+                                        .m_doc = _pyoslog_doc,
+                                        .m_size = -1,
+                                        .m_methods = module_methods,
+                                        .m_slots = NULL,
+                                        .m_traverse = NULL,
+                                        .m_clear = NULL,
+                                        .m_free = NULL};
 
 // must be exported (not static) so that the interpreter can find it when importing the module
 PyMODINIT_FUNC PyInit__pyoslog(void) { // NOLINT(misc-use-internal-linkage)

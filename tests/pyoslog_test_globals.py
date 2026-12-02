@@ -10,7 +10,7 @@ LOG_CATEGORY = 'category'
 MAX_SUBSYSTEM_LENGTH = 249
 MAX_CATEGORY_LENGTH = 254
 
-INVALID_LOG_OBJECTS = [0, '', False, []]
+INVALID_LOG_OBJECTS = [None, 0, '', False, [], object()]
 INVALID_LOG_TYPES = [-1, 0x12, 0x100, 2 ** 64, '1', 1.0, None, False, True]
 
 

@@ -3,16 +3,14 @@
 #include <os/log.h>
 #include <os/object.h>
 
-PyDoc_STRVAR(_pyoslog_doc,
-             "Send messages to the macOS unified logging system. See: "
-             "https://developer.apple.com/documentation/os/os_log");
+PyDoc_STRVAR(_pyoslog_doc, "Send messages to the macOS unified logging system. See: "
+                           "https://developer.apple.com/documentation/os/os_log");
 
 /* -------------------------------------------------------------------------- */
 
-PyDoc_STRVAR(os_log_with_type_doc,
-             "Sends a message at a specific logging level, such as default, "
-             "info, debug, error, or fault, to the logging system. See: "
-             "https://developer.apple.com/documentation/os/os_log_with_type");
+PyDoc_STRVAR(os_log_with_type_doc, "Sends a message at a specific logging level, such as default, info, debug, error, "
+                                   "or fault, to the logging system. See: "
+                                   "https://developer.apple.com/documentation/os/os_log_with_type");
 
 static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
   PyObject *py_log;
@@ -40,10 +38,8 @@ static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
   }
 
   if (type_error) {
-    PyErr_SetString(PyExc_TypeError,
-                    "invalid log_object - must be pyoslog.OS_LOG_DEFAULT, "
-                    "pyoslog.OS_LOG_DISABLED (== None), or an object "
-                    "initialised with os_log_create");
+    PyErr_SetString(PyExc_TypeError, "invalid log_object - must be pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_DISABLED (== "
+                                     "None), or an object initialised with os_log_create");
     return NULL;
   }
 
@@ -56,27 +52,21 @@ static PyObject *py_os_log_with_type(PyObject *self, PyObject *args) {
   case OS_LOG_TYPE_FAULT:
     break;
   default:
-    PyErr_SetString(
-        PyExc_TypeError,
-        "invalid log_type - must be one of pyoslog.OS_LOG_TYPE_DEFAULT, "
-        "pyoslog.OS_LOG_TYPE_INFO, pyoslog.OS_LOG_TYPE_DEBUG, "
-        "pyoslog.OS_LOG_TYPE_ERROR or pyoslog.OS_LOG_TYPE_FAULT");
+    PyErr_SetString(PyExc_TypeError,
+                    "invalid log_type - must be one of pyoslog.OS_LOG_TYPE_DEFAULT, pyoslog.OS_LOG_TYPE_INFO, "
+                    "pyoslog.OS_LOG_TYPE_DEBUG, pyoslog.OS_LOG_TYPE_ERROR or pyoslog.OS_LOG_TYPE_FAULT");
     return NULL;
   }
 
   // TODO: can we support custom formats here? (must be constant strings)
-  // note: empty string logging is no issue, and the platform automatically
-  // truncates messages >= 1024 characters
-  os_log_with_type(log_disabled ? OS_LOG_DISABLED : *log, log_type,
-                   "%{public}s", log_message);
+  // note: empty string logging is no issue, and the platform automatically truncates messages >= 1024 characters
+  os_log_with_type(log_disabled ? OS_LOG_DISABLED : *log, log_type, "%{public}s", log_message);
   Py_RETURN_NONE;
 }
 
-PyDoc_STRVAR(
-    os_log_type_enabled_doc,
-    "Returns a Boolean value that indicates whether the log can "
-    "write messages with the specified log type. See: "
-    "https://developer.apple.com/documentation/os/1643749-os_log_type_enabled");
+PyDoc_STRVAR(os_log_type_enabled_doc, "Returns a Boolean value that indicates whether the log can write messages with "
+                                      "the specified log type. See: "
+                                      "https://developer.apple.com/documentation/os/1643749-os_log_type_enabled");
 
 static PyObject *py_os_log_type_enabled(PyObject *self, PyObject *args) {
   PyObject *py_log;
@@ -103,10 +93,8 @@ static PyObject *py_os_log_type_enabled(PyObject *self, PyObject *args) {
   }
 
   if (type_error) {
-    PyErr_SetString(PyExc_TypeError,
-                    "invalid log_object - must be pyoslog.OS_LOG_DEFAULT, "
-                    "pyoslog.OS_LOG_DISABLED (== None), or an object "
-                    "initialised with pyoslog.os_log_create");
+    PyErr_SetString(PyExc_TypeError, "invalid log_object - must be pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_DISABLED (== "
+                                     "None), or an object initialised with pyoslog.os_log_create");
     return NULL;
   }
 
@@ -119,11 +107,9 @@ static PyObject *py_os_log_type_enabled(PyObject *self, PyObject *args) {
   case OS_LOG_TYPE_FAULT:
     break;
   default:
-    PyErr_SetString(
-        PyExc_TypeError,
-        "invalid log_type - must be one of pyoslog.OS_LOG_TYPE_DEFAULT, "
-        "pyoslog.OS_LOG_TYPE_INFO, pyoslog.OS_LOG_TYPE_DEBUG, "
-        "pyoslog.OS_LOG_TYPE_ERROR or pyoslog.OS_LOG_TYPE_FAULT");
+    PyErr_SetString(PyExc_TypeError,
+                    "invalid log_type - must be one of pyoslog.OS_LOG_TYPE_DEFAULT, pyoslog.OS_LOG_TYPE_INFO, "
+                    "pyoslog.OS_LOG_TYPE_DEBUG, pyoslog.OS_LOG_TYPE_ERROR or pyoslog.OS_LOG_TYPE_FAULT");
     return NULL;
   }
 
@@ -146,10 +132,8 @@ static void os_log_release(PyObject *args) {
   PyMem_Free(log);
 }
 
-PyDoc_STRVAR(
-    os_log_create_doc,
-    "Creates a custom log object. See: "
-    "https://developer.apple.com/documentation/os/1643744-os_log_create");
+PyDoc_STRVAR(os_log_create_doc, "Creates a custom log object. See: "
+                                "https://developer.apple.com/documentation/os/1643744-os_log_create");
 
 static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
   const char *subsystem;
@@ -160,17 +144,14 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
     return NULL;
   }
 
-  // subsystem length > 249 characters leads to error messages about read
-  // failures and no category value
+  // subsystem length > 249 characters leads to error messages about read failures and no category value
   int subsystem_length = strlen(subsystem);
   if (subsystem_length <= 0) {
     PyErr_SetString(PyExc_ValueError, "subsystem string must not be empty");
     return NULL;
   }
   if (subsystem_length > 249) {
-    PyErr_SetString(
-        PyExc_ValueError,
-        "subsystem string must be less than 250 characters in length");
+    PyErr_SetString(PyExc_ValueError, "subsystem string must be less than 250 characters in length");
     return NULL;
   }
 
@@ -181,9 +162,7 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
     return NULL;
   }
   if (category_length > 254) {
-    PyErr_SetString(
-        PyExc_ValueError,
-        "category string must be less than 254 characters in length");
+    PyErr_SetString(PyExc_ValueError, "category string must be less than 254 characters in length");
     return NULL;
   }
 

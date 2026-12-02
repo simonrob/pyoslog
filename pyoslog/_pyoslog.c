@@ -176,12 +176,7 @@ static PyObject *py_os_log_create(PyObject *self, PyObject *args) {
 }
 
 // allow use of the OS_LOG_DEFAULT object
-static PyObject *py__get_os_log_default(PyObject *self, PyObject *args) {
-  // automatically sets an exception on failure (no arguments expected)
-  if (!PyArg_ParseTuple(args, "")) {
-    return NULL;
-  }
-
+static PyObject *py__get_os_log_default(PyObject *self, PyObject *Py_UNUSED(ignored)) {
   os_log_t *log = (os_log_t *)PyMem_Malloc(sizeof(os_log_t *));
   if (log == NULL) {
     return PyErr_NoMemory();
@@ -207,7 +202,7 @@ static PyMethodDef module_methods[] = {
      .ml_doc = os_log_create_doc},
     {.ml_name = "_get_os_log_default",
      .ml_meth = (PyCFunction)py__get_os_log_default,
-     .ml_flags = METH_VARARGS,
+     .ml_flags = METH_NOARGS,
      .ml_doc = NULL},
     {.ml_name = NULL} /* sentinel */
 };
@@ -222,7 +217,8 @@ static struct PyModuleDef module_definition = {.m_base = PyModuleDef_HEAD_INIT,
                                                .m_clear = NULL,
                                                .m_free = NULL};
 
-PyMODINIT_FUNC PyInit__pyoslog(void) {
+// must be exported (not static) so that the interpreter can find it when importing the module
+PyMODINIT_FUNC PyInit__pyoslog(void) { // NOLINT(misc-use-internal-linkage)
   // automatically sets an exception on failure
   PyObject *module = PyModule_Create(&module_definition);
   if (module == NULL) {

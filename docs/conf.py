@@ -42,7 +42,6 @@ release = about['__version__']
 
 print('Documenting', project, version)
 
-
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 extensions = [

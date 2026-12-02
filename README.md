@@ -1,3 +1,4 @@
+<!-- @formatter:off -->
 # Pyoslog
 Pyoslog allows you to send messages to the macOS [unified logging system](https://developer.apple.com/documentation/os/os_log) using Python.
 

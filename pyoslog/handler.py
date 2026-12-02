@@ -58,4 +58,15 @@ class Handler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         """Emit a record, sending its contents to pyoslog at a matching level to our own. (note: excluded from built
         documentation as this method is not intended to be called directly.)"""
-        os_log_with_type(self._log_object, Handler._get_pyoslog_type(record.levelno), self.format(record))
+        # noinspection broad-exception
+        try:
+            # don't format or emit types that are disabled
+            log_type = Handler._get_pyoslog_type(record.levelno)
+            if os_log_type_enabled(self._log_object, log_type):
+                os_log_with_type(self._log_object, log_type, self.format(record))
+        except RecursionError:
+            # avoid cascade - see https://github.com/python/cpython/blob/main/Lib/logging/__init__.py
+            raise
+        except Exception:
+            # make sure we never cause an exception in the caller's code; log instead
+            self.handleError(record)

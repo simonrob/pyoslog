@@ -1,12 +1,12 @@
 import logging
 import unittest
+from unittest import mock
 
 import packaging.version
 
 try:
     import importlib.metadata as importlib_metadata  # get package version numbers - available in stdlib from python 3.8
 except ImportError:
-    # noinspection PyUnresolvedReferences
     import importlib_metadata
 
 import pyoslog
@@ -14,6 +14,54 @@ import pyoslog_test_globals
 from pyoslog import core as pyoslog_core
 
 print('Testing pyoslog', packaging.version.Version(importlib_metadata.version('pyoslog')), 'handler')
+
+
+class CountingFormatter(logging.Formatter):
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+
+    def format(self, record):
+        self.count += 1
+        return super().format(record)
+
+
+@unittest.skipUnless(pyoslog.is_supported(), 'pyoslog is not supported on this platform')
+class TestHandlerSetup(unittest.TestCase):
+    """Tests that do not need to read back log messages, and so can run without pyobjc's OSLog wrappers."""
+
+    def setUp(self):
+        self.handler = pyoslog.Handler()
+        self.logger = logging.getLogger('Pyoslog test logger (setup)')
+        self.logger.propagate = False
+        self.logger.setLevel(logging.DEBUG)
+        self.logger.addHandler(self.handler)
+        self.addCleanup(self.logger.removeHandler, self.handler)
+
+    def test_get_pyoslog_type(self):
+        for level in [logging.NOTSET, 1, logging.DEBUG, 15, logging.INFO, logging.WARNING, 35, logging.ERROR,
+                      logging.CRITICAL, 100]:
+            self.assertEqual(self.handler._get_pyoslog_type(level), pyoslog_test_globals.logging_level_to_type(level))
+
+    def test_emit_errors_handled(self):
+        # check that we don't emit our own errors to the caller
+        self.handler._log_object = 'invalid log object'
+        # noinspection unresolved-references
+        with mock.patch.object(self.handler, 'handleError') as handle_error:
+            self.logger.error('Handler message that cannot be sent')
+            handle_error.assert_called_once()
+
+    def test_disabled_messages_not_formatted(self):
+        formatter = CountingFormatter()
+        self.handler.setFormatter(formatter)
+
+        self.handler._log_object = pyoslog.OS_LOG_DISABLED
+        self.logger.critical('Handler message to a disabled log object')
+        self.assertEqual(formatter.count, 0)
+
+        self.handler._log_object = pyoslog.OS_LOG_DEFAULT
+        self.logger.critical('Handler message to an enabled log object')
+        self.assertEqual(formatter.count, 1)
 
 
 class TestHandler(unittest.TestCase):
@@ -63,7 +111,9 @@ class TestHandler(unittest.TestCase):
                                                                                 pyoslog_test_globals.LOG_CATEGORY))
 
         self.logger = logging.getLogger('Pyoslog test logger')
+        self.logger.propagate = False
         self.logger.addHandler(self.handler)
+        self.addCleanup(self.logger.removeHandler, self.handler)
 
         # so that we don't receive framework messages (e.g., 'PlugIn CFBundle 0x122f9cf90 </System/Library/Frameworks/
         # OSLog.framework> (framework, loaded) is now unscheduled for unloading')

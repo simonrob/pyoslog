@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 import packaging.version
 
@@ -46,6 +47,17 @@ class TestValidation(unittest.TestCase):
             for invalid_type in pyoslog_test_globals.INVALID_LOG_TYPES:
                 # note: invalid types must raise an exception even when the message would not be sent
                 self.assertRaises(TypeError, pyoslog.os_log_with_type, log_object, invalid_type, sent_message)
+
+    def test_disabled_messages_not_formatted(self):
+        # messages for disabled log objects (or types) should not be converted to strings
+        str_method = mock.Mock(return_value='message')
+        message = mock.MagicMock()
+        message.__str__ = str_method
+        pyoslog.os_log_with_type(pyoslog.OS_LOG_DISABLED, pyoslog.OS_LOG_TYPE_FAULT, message)
+        str_method.assert_not_called()
+
+        pyoslog.os_log_with_type(pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_TYPE_FAULT, message)
+        str_method.assert_called_once()
 
 
 class TestLogging(unittest.TestCase):

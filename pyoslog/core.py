@@ -14,10 +14,22 @@ except ImportError:  # pragma: no cover
         OS_LOG_TYPE_FAULT = 0
 
         @staticmethod
-        def _get_os_log_default():
+        def _get_os_log_default() -> Any:
             return None
 
-# noinspection PyProtectedMember,PyNoneFunctionAssignment
+        @staticmethod
+        def os_log_create(subsystem: str, category: str) -> Any:
+            return None
+
+        @staticmethod
+        def os_log_type_enabled(log_object: Any, log_type: int) -> bool:
+            return False
+
+        @staticmethod
+        def os_log_with_type(log_object: Any, log_type: int, message: str) -> None:
+            pass
+
+# noinspection PyProtectedMember
 _default_log = _pyoslog._get_os_log_default()
 _os_log_t_native_type = py_object
 
@@ -52,20 +64,19 @@ def _get_native_log_object(log_object: os_log_t) -> Any:
     if not isinstance(log_object, os_log_t):
         raise TypeError('invalid log_object - must be pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_DISABLED, or an object '
                         'created with pyoslog.os_log_create')
+    # noinspection PyProtectedMember
     return log_object._log_object
 
 
 def os_log_create(subsystem: str, category: str) -> os_log_t:
     """Creates a custom log object.
     See the `native method documentation <https://developer.apple.com/documentation/os/1643744-os_log_create>`_."""
-    # noinspection PyUnresolvedReferences
     return os_log_t(_pyoslog.os_log_create(subsystem, category), subsystem, category)
 
 
 def os_log_type_enabled(log_object: os_log_t, log_type: int) -> bool:
     """Returns a ``bool`` value that indicates whether the log can write messages with the specified log type. See the
     `native method documentation <https://developer.apple.com/documentation/os/1643749-os_log_type_enabled>`__."""
-    # noinspection PyUnresolvedReferences
     return _pyoslog.os_log_type_enabled(_get_native_log_object(log_object), log_type)
 
 
@@ -84,41 +95,45 @@ def os_log_debug_enabled(log_object: os_log_t) -> bool:
 def os_log_with_type(log_object: os_log_t, log_type: int, *message: Any) -> None:
     """Sends a message at a specified level, such as default, info, debug, error or fault, to the logging system.
     See the `native method documentation <https://developer.apple.com/documentation/os/os_log_with_type>`__."""
-    # noinspection PyUnresolvedReferences
-    return _pyoslog.os_log_with_type(_get_native_log_object(log_object), log_type, ' '.join(map(str, message)))
+    native_log_object = _get_native_log_object(log_object)
+
+    # the native os_log_with_type discards messages of disabled types, so we check first to skip sending messages that
+    # would not be used (note: this step also validates log_type, so invalid types raise an exception regardless)
+    if _pyoslog.os_log_type_enabled(native_log_object, log_type):
+        _pyoslog.os_log_with_type(native_log_object, log_type, ' '.join(map(str, message)))
 
 
 def os_log(log_object: os_log_t, *message: Any) -> None:
     """Sends a default-level message to the logging system.
     See the `native method documentation <https://developer.apple.com/documentation/os/os_log>`__."""
-    return os_log_with_type(log_object, OS_LOG_TYPE_DEFAULT, *message)
+    os_log_with_type(log_object, OS_LOG_TYPE_DEFAULT, *message)
 
 
 def os_log_info(log_object: os_log_t, *message: Any) -> None:
     """Sends an info-level message to the logging system.
     See the `native method documentation <https://developer.apple.com/documentation/os/os_log_info>`__."""
-    return os_log_with_type(log_object, OS_LOG_TYPE_INFO, *message)
+    os_log_with_type(log_object, OS_LOG_TYPE_INFO, *message)
 
 
 def os_log_debug(log_object: os_log_t, *message: Any) -> None:
     """Sends a debug-level message to the logging system.
     See the `native method documentation <https://developer.apple.com/documentation/os/os_log_debug>`__."""
-    return os_log_with_type(log_object, OS_LOG_TYPE_DEBUG, *message)
+    os_log_with_type(log_object, OS_LOG_TYPE_DEBUG, *message)
 
 
 def os_log_error(log_object: os_log_t, *message: Any) -> None:
     """Sends an error-level message to the logging system.
     See the `native method documentation <https://developer.apple.com/documentation/os/os_log_error>`__."""
-    return os_log_with_type(log_object, OS_LOG_TYPE_ERROR, *message)
+    os_log_with_type(log_object, OS_LOG_TYPE_ERROR, *message)
 
 
 def os_log_fault(log_object: os_log_t, *message: Any) -> None:
     """Sends a fault-level message to the logging system.
     See the `native method documentation <https://developer.apple.com/documentation/os/os_log_fault>`__."""
-    return os_log_with_type(log_object, OS_LOG_TYPE_FAULT, *message)
+    os_log_with_type(log_object, OS_LOG_TYPE_FAULT, *message)
 
 
 def log(*message: Any, log_object: os_log_t = OS_LOG_DEFAULT, log_type: int = OS_LOG_TYPE_DEFAULT) -> None:
     """A helper method, equivalent to :py:func:`os_log_with_type` with :py:const:`pyoslog.OS_LOG_DEFAULT` and
     :py:const:`pyoslog.OS_LOG_TYPE_DEFAULT`, but with default keyword arguments for convenience."""
-    return os_log_with_type(log_object, log_type, *message)
+    os_log_with_type(log_object, log_type, *message)

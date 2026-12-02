@@ -1,11 +1,20 @@
 import enum
 import logging
+import platform
 
 LOG_SUBSYSTEM = 'ac.robinson.pyoslog'
 LOG_CATEGORY = 'category'
 
 INVALID_LOG_OBJECTS = [0, '', False, []]
 INVALID_LOG_TYPES = [-1, 0x12, '1', False]
+
+
+def macos_version():
+    """Returns the current macOS version as a tuple of (major, minor) integers, or an empty tuple if not on macOS."""
+    try:
+        return tuple(int(part) for part in platform.mac_ver()[0].split('.')[:2])
+    except ValueError:
+        return ()
 
 
 class TestLogTypes(enum.IntEnum):

@@ -1,5 +1,4 @@
 import logging
-import platform
 import unittest
 
 import packaging.version
@@ -19,7 +18,7 @@ print('Testing pyoslog', packaging.version.Version(importlib_metadata.version('p
 
 class TestHandler(unittest.TestCase):
     def setUp(self):
-        tests_supported_macos = float('.'.join(platform.mac_ver()[0].split('.')[:2])) >= 12
+        tests_supported_macos = pyoslog_test_globals.macos_version() >= (12,)
         try:
             import OSLog
             if not tests_supported_macos:

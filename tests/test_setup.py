@@ -1,8 +1,9 @@
 import os
-import packaging.version
 import sys
 import unittest
 from unittest import mock
+
+import packaging.version
 
 try:
     import importlib.metadata as importlib_metadata  # get package version numbers - available in stdlib from python 3.8
@@ -12,7 +13,6 @@ except ImportError:
 
 import pyoslog
 import pyoslog_test_globals
-from pyoslog import core as pyoslog_core
 
 print('Testing pyoslog', packaging.version.Version(importlib_metadata.version('pyoslog')), 'setup')
 
@@ -50,8 +50,11 @@ class TestCompatibility(unittest.TestCase):
                 self.assertFalse(pyoslog.is_supported())
 
 
+@unittest.skipUnless(pyoslog.is_supported(), 'pyoslog is not supported on this platform')
 class TestSetup(unittest.TestCase):
     def test_constants(self):
+        from pyoslog import core as pyoslog_core
+
         self.assertIsInstance(pyoslog.OS_LOG_DEFAULT, pyoslog_core.os_log_t)
         self.assertEqual(str(pyoslog.OS_LOG_DEFAULT), '<os_log_t (OS_LOG_DEFAULT)>')
 
@@ -65,23 +68,34 @@ class TestSetup(unittest.TestCase):
         self.assertEqual(pyoslog.OS_LOG_TYPE_FAULT, pyoslog_test_globals.TestLogTypes.OS_LOG_TYPE_FAULT.value)
 
     def test_os_log_create(self):
-        log = pyoslog.os_log_create(pyoslog_test_globals.LOG_SUBSYSTEM, pyoslog_test_globals.LOG_CATEGORY)
+        from pyoslog import core as pyoslog_core
+
+        subsystem = pyoslog_test_globals.LOG_SUBSYSTEM
+        category = pyoslog_test_globals.LOG_CATEGORY
+        log = pyoslog.os_log_create(subsystem, category)
         self.assertIsInstance(log, pyoslog_core.os_log_t)
-        self.assertEqual(str(log), '<os_log_t (%s:%s)>' % (pyoslog_test_globals.LOG_SUBSYSTEM,
-                                                           pyoslog_test_globals.LOG_CATEGORY))
+        self.assertEqual(str(log), '<os_log_t (%s:%s)>' % (subsystem, category))
 
-        # PyArg_ParseTuple in _pyoslog.c handles type validation - just ensure a string is required and test boundaries
-        self.assertRaises(TypeError, pyoslog.os_log_create, (None, None))
-        self.assertRaises(TypeError, pyoslog.os_log_create, (pyoslog_test_globals.LOG_SUBSYSTEM, None))
-        self.assertRaises(TypeError, pyoslog.os_log_create, (None, pyoslog_test_globals.LOG_CATEGORY))
+        # PyArg_ParseTuple in _pyoslog.c handles type validation - just ensure a string is required
+        for invalid_arguments in [(None, None), (subsystem, None), (None, category), (b'bytes', category), (1, 2)]:
+            self.assertRaises(TypeError, pyoslog.os_log_create, *invalid_arguments)
+        self.assertRaises(TypeError, pyoslog.os_log_create, subsystem)
+        self.assertRaises(ValueError, pyoslog.os_log_create, 'null\0character', category)
 
-        self.assertRaises(TypeError, pyoslog.os_log_create, ('', ''))
-        self.assertRaises(TypeError, pyoslog.os_log_create, (pyoslog_test_globals.LOG_SUBSYSTEM, ''))
-        self.assertRaises(TypeError, pyoslog.os_log_create, ('', pyoslog_test_globals.LOG_CATEGORY))
+        # empty and overly-long values are rejected
+        too_long_subsystem = (pyoslog_test_globals.MAX_SUBSYSTEM_LENGTH + 1) * 'p'
+        too_long_category = (pyoslog_test_globals.MAX_CATEGORY_LENGTH + 1) * 'p'
+        for invalid_arguments in [('', ''), (subsystem, ''), ('', category), (too_long_subsystem, too_long_category),
+                                  (subsystem, too_long_category), (too_long_subsystem, category)]:
+            self.assertRaises(ValueError, pyoslog.os_log_create, *invalid_arguments)
 
-        self.assertRaises(TypeError, pyoslog.os_log_create, (250 * 'p', 255 * 'p'))
-        self.assertRaises(TypeError, pyoslog.os_log_create, (pyoslog_test_globals.LOG_SUBSYSTEM, 255 * 'p'))
-        self.assertRaises(TypeError, pyoslog.os_log_create, (250 * 'p', pyoslog_test_globals.LOG_CATEGORY))
+        # length limits are in UTF-8 bytes rather than characters
+        self.assertRaises(ValueError, pyoslog.os_log_create, subsystem, pyoslog_test_globals.MAX_CATEGORY_LENGTH * 'é')
+
+        # values exactly at the limits are accepted
+        log = pyoslog.os_log_create(pyoslog_test_globals.MAX_SUBSYSTEM_LENGTH * 'p',
+                                    pyoslog_test_globals.MAX_CATEGORY_LENGTH * 'p')
+        self.assertIsInstance(log, pyoslog_core.os_log_t)
 
 
 if __name__ == '__main__':

@@ -1,12 +1,17 @@
 import enum
 import logging
 import platform
+import unittest
 
 LOG_SUBSYSTEM = 'ac.robinson.pyoslog'
 LOG_CATEGORY = 'category'
 
+# subsystem and category strings longer than these limits (in UTF-8 bytes) are rejected
+MAX_SUBSYSTEM_LENGTH = 249
+MAX_CATEGORY_LENGTH = 254
+
 INVALID_LOG_OBJECTS = [0, '', False, []]
-INVALID_LOG_TYPES = [-1, 0x12, '1', False]
+INVALID_LOG_TYPES = [-1, 0x12, '1', 1.0, None]
 
 
 def macos_version():
@@ -15,6 +20,33 @@ def macos_version():
         return tuple(int(part) for part in platform.mac_ver()[0].split('.')[:2])
     except ValueError:
         return ()
+
+
+def get_log_store(test_case, test_description):
+    """Returns an OSLogStore for reading back the current process's log messages, or skips the calling test if this is
+    not possible. Reading back messages requires pyobjc's OSLog wrappers, which in turn require macOS 12 or later."""
+    supported_macos = macos_version() >= (12,)
+    try:
+        # noinspection PyUnresolvedReferences
+        import OSLog
+        if not supported_macos:
+            raise ImportError('unsupported macOS version for testing')
+    except ImportError:
+        if supported_macos:
+            skip_reason = 'Warning: cannot import pyobjc\'s OSLog; unable to run tests (run `pip install ' \
+                          'pyobjc-framework-OSLog`)'
+        else:
+            skip_reason = 'Warning: pyobjc\'s OSLog is not fully supported on this platform (requires macOS 12+); ' \
+                          'unable to test %s' % test_description
+        print(skip_reason)
+        raise unittest.SkipTest(skip_reason)
+
+    # noinspection PyUnresolvedReferences
+    log_scope = OSLog.OSLogStoreScope(OSLog.OSLogStoreCurrentProcessIdentifier)
+    # noinspection PyUnresolvedReferences
+    log_store, error = OSLog.OSLogStore.storeWithScope_error_(log_scope, None)
+    test_case.assertIsNone(error)
+    return log_store
 
 
 class TestLogTypes(enum.IntEnum):

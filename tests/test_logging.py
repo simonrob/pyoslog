@@ -10,62 +10,47 @@ except ImportError:
 
 import pyoslog
 import pyoslog_test_globals
-from pyoslog import core as pyoslog_core
 
 print('Testing pyoslog', packaging.version.Version(importlib_metadata.version('pyoslog')), 'logging')
 
 
-class TestLogging(unittest.TestCase):
+@unittest.skipUnless(pyoslog.is_supported(), 'pyoslog is not supported on this platform')
+class TestValidation(unittest.TestCase):
+    """Tests that do not need to read back log messages, and so can run without pyobjc's OSLog wrappers."""
+
     def setUp(self):
-        supported_macos = pyoslog_test_globals.macos_version() >= (12,)
-        try:
-            import OSLog
-            if not supported_macos:
-                raise ImportError('unsupported macOS version for testing')
-        except ImportError:
-            if pyoslog.is_supported() and supported_macos:
-                skip_reason = 'Warning: cannot import pyobjc\'s OSLog; unable to run tests (run `pip install ' \
-                              'pyobjc-framework-OSLog`)'
-                print(skip_reason)
-                raise unittest.SkipTest(skip_reason)
-            else:
-                skip_reason = 'Warning: pyobjc\'s OSLog is not fully supported on this platform (requires macOS ' \
-                              '12+); unable to test os_log output'
-                print(skip_reason)
-                raise unittest.SkipTest(skip_reason)
-
         self.log = pyoslog.os_log_create(pyoslog_test_globals.LOG_SUBSYSTEM, pyoslog_test_globals.LOG_CATEGORY)
-        self.assertIsInstance(self.log, pyoslog_core.os_log_t)
-        self.assertEqual(str(self.log), '<os_log_t (%s:%s)>' % (pyoslog_test_globals.LOG_SUBSYSTEM,
-                                                                pyoslog_test_globals.LOG_CATEGORY))
-
-        # noinspection PyUnresolvedReferences
-        log_scope = OSLog.OSLogStoreScope(OSLog.OSLogStoreCurrentProcessIdentifier)
-        # noinspection PyUnresolvedReferences
-        self.log_store, error = OSLog.OSLogStore.storeWithScope_error_(log_scope, None)
-        self.assertIsNone(error)
+        self.valid_log_objects = [pyoslog.OS_LOG_DISABLED, pyoslog.OS_LOG_DEFAULT, self.log]
 
     def test_os_log_type_enabled(self):
-        # PyArg_ParseTuple in _pyoslog.c handles type validation - just ensure objects are required and test boundaries
-        for invalid_object in pyoslog_test_globals.INVALID_LOG_OBJECTS:
+        for log_object in self.valid_log_objects:
             for invalid_type in pyoslog_test_globals.INVALID_LOG_TYPES:
-                self.assertRaises(TypeError, pyoslog.os_log_type_enabled, (invalid_object, invalid_type))
-        for invalid_object in pyoslog_test_globals.INVALID_LOG_OBJECTS:
-            for log_type in pyoslog_test_globals.TestLogTypes:
-                self.assertRaises(TypeError, pyoslog.os_log_type_enabled, (invalid_object, log_type.value))
-        for log_object in [pyoslog.OS_LOG_DISABLED, pyoslog.OS_LOG_DEFAULT, self.log]:
-            for invalid_type in pyoslog_test_globals.INVALID_LOG_TYPES:
-                self.assertRaises(TypeError, pyoslog.os_log_type_enabled, (log_object, invalid_type))
+                self.assertRaises(TypeError, pyoslog.os_log_type_enabled, log_object, invalid_type)
 
         for log_type in pyoslog_test_globals.TestLogTypes:
             self.assertFalse(pyoslog.os_log_type_enabled(pyoslog.OS_LOG_DISABLED, log_type.value))
 
-            # these assertions are pointless, but we can't find the true state any other way, so can't check real values
-            default_log_enabled = pyoslog.os_log_type_enabled(pyoslog.OS_LOG_DEFAULT, log_type.value)
-            self.assertEqual(default_log_enabled, default_log_enabled)
+            # we can't find the true state any other way, so can only check the type of the returned values
+            self.assertIsInstance(pyoslog.os_log_type_enabled(pyoslog.OS_LOG_DEFAULT, log_type.value), bool)
+            self.assertIsInstance(pyoslog.os_log_type_enabled(self.log, log_type.value), bool)
 
-            custom_log_enabled = pyoslog.os_log_type_enabled(self.log, log_type.value)
-            self.assertEqual(custom_log_enabled, custom_log_enabled)
+    def test_os_log_with_type(self):
+        sent_message = 'TypeError: this message should never be sent'
+        for log_object in self.valid_log_objects:
+            for invalid_type in pyoslog_test_globals.INVALID_LOG_TYPES:
+                # note: invalid types must raise an exception even when the message would not be sent
+                self.assertRaises(TypeError, pyoslog.os_log_with_type, log_object, invalid_type, sent_message)
+
+
+class TestLogging(unittest.TestCase):
+    def setUp(self):
+        self.log_store = pyoslog_test_globals.get_log_store(self, 'os_log output')
+
+        from pyoslog import core as pyoslog_core
+        self.log = pyoslog.os_log_create(pyoslog_test_globals.LOG_SUBSYSTEM, pyoslog_test_globals.LOG_CATEGORY)
+        self.assertIsInstance(self.log, pyoslog_core.os_log_t)
+        self.assertEqual(str(self.log), '<os_log_t (%s:%s)>' % (pyoslog_test_globals.LOG_SUBSYSTEM,
+                                                                pyoslog_test_globals.LOG_CATEGORY))
 
     def test_os_log_info_enabled(self):
         # note that os_log_info_enabled() just calls os_log_type_enabled - more thorough testing can be found there
@@ -80,20 +65,7 @@ class TestLogging(unittest.TestCase):
         self.assertEqual(pyoslog.os_log_debug_enabled(pyoslog.OS_LOG_DEFAULT), expected_value)
 
     def test_os_log_with_type(self):
-        # PyArg_ParseTuple in _pyoslog.c handles type validation - just ensure objects are required and test boundaries
-        for invalid_object in pyoslog_test_globals.INVALID_LOG_OBJECTS:
-            for invalid_type in pyoslog_test_globals.INVALID_LOG_TYPES:
-                sent_message = 'TypeError: %s with type %s' % (invalid_object, invalid_type)
-                self.assertRaises(TypeError, pyoslog.os_log_type_enabled, (invalid_object, invalid_type, sent_message))
-        for invalid_object in pyoslog_test_globals.INVALID_LOG_OBJECTS:
-            for log_type in pyoslog_test_globals.TestLogTypes:
-                sent_message = 'TypeError: %s with type 0x%x (%s)' % (invalid_object, log_type.value, log_type)
-                self.assertRaises(TypeError, pyoslog.os_log_with_type, (invalid_object, log_type.value, sent_message))
-        for log_object in [pyoslog.OS_LOG_DISABLED, pyoslog.OS_LOG_DEFAULT, self.log]:
-            for invalid_type in pyoslog_test_globals.INVALID_LOG_TYPES:
-                sent_message = 'TypeError: %s with type %s' % (log_object, invalid_type)
-                self.assertRaises(TypeError, pyoslog.os_log_type_enabled, (log_object, invalid_type, sent_message))
-
+        # see TestValidation for tests of invalid log objects and types
         for log_type in pyoslog_test_globals.TestLogTypes:
             # get system log configuration via: `sudo log config --status`
             # view via: log stream --predicate 'processImagePath CONTAINS [c] "python"' --style compact --level debug

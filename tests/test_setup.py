@@ -9,7 +9,6 @@ import packaging.version
 try:
     import importlib.metadata as importlib_metadata  # get package version numbers - available in stdlib from python 3.8
 except ImportError:
-    # noinspection PyUnresolvedReferences
     import importlib_metadata
 
 import pyoslog
@@ -68,6 +67,11 @@ class TestSetup(unittest.TestCase):
         self.assertEqual(pyoslog.OS_LOG_TYPE_ERROR, pyoslog_test_globals.TestLogTypes.OS_LOG_TYPE_ERROR.value)
         self.assertEqual(pyoslog.OS_LOG_TYPE_FAULT, pyoslog_test_globals.TestLogTypes.OS_LOG_TYPE_FAULT.value)
 
+    def test_public_interface(self):
+        # our private implementation details should not be exposed at the package level
+        for name in ['core', 'handler', 'compatibility', 'os_log_t', 'py_object', 'Any', 'Optional']:
+            self.assertFalse(hasattr(pyoslog, name), 'pyoslog.%s should not be visible' % name)
+
     def test_os_log_create(self):
         from pyoslog import core as pyoslog_core
 
@@ -108,7 +112,6 @@ class TestSetup(unittest.TestCase):
 
         # the shared default log object is never released, so must remain usable after its wrapper is discarded
         import _pyoslog
-        # noinspection PyProtectedMember
         default_log = _pyoslog._get_os_log_default()
         del default_log
         gc.collect()

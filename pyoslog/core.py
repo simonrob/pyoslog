@@ -1,10 +1,9 @@
-from ctypes import py_object
-from typing import Any
+from typing import Any, Optional
 
 try:
     import _pyoslog  # type: ignore
 except ImportError:  # pragma: no cover
-    # noinspection PyPep8Naming
+    # noinspection PyPep8Naming,unused-parameter
     class _pyoslog:  # type: ignore
         print('Warning: mocking _pyoslog class on an unsupported platform - use to build documentation only')
         OS_LOG_TYPE_DEFAULT = 0
@@ -29,15 +28,20 @@ except ImportError:  # pragma: no cover
         def os_log_with_type(log_object: Any, log_type: int, message: str) -> None:
             pass
 
-# noinspection PyProtectedMember
-_default_log = _pyoslog._get_os_log_default()
-_os_log_t_native_type = py_object
+# the module's public interface (note: os_log_t is intentionally excluded; it is only ever created by pyoslog itself)
+__all__ = [
+    'OS_LOG_DEFAULT', 'OS_LOG_DISABLED',
+    'OS_LOG_TYPE_DEFAULT', 'OS_LOG_TYPE_INFO', 'OS_LOG_TYPE_DEBUG', 'OS_LOG_TYPE_ERROR', 'OS_LOG_TYPE_FAULT',
+    'os_log_create', 'os_log_type_enabled', 'os_log_info_enabled', 'os_log_debug_enabled',
+    'os_log_with_type', 'os_log', 'os_log_info', 'os_log_debug', 'os_log_error', 'os_log_fault', 'log'
+]
 
 
 # noinspection PyPep8Naming
 class os_log_t:
-    def __init__(self, log_object: _os_log_t_native_type, subsystem: str, category: str) -> None:
-        self._log_object = log_object
+    # noinspection bad-return
+    def __init__(self, log_object: Any, subsystem: Optional[str], category: Optional[str]) -> None:
+        self._log_object = log_object  # a native capsule, or None for OS_LOG_DISABLED
         self._subsystem = subsystem
         self._category = category
         self._description = '<os_log_t (%s:%s)>' % (self._subsystem, self._category)
@@ -46,10 +50,11 @@ class os_log_t:
         return self._description
 
 
-OS_LOG_DEFAULT = os_log_t(_default_log, None, None)  # type: ignore
+# noinspection PyProtectedMember
+OS_LOG_DEFAULT = os_log_t(_pyoslog._get_os_log_default(), None, None)
 OS_LOG_DEFAULT._description = '<os_log_t (OS_LOG_DEFAULT)>'
 
-OS_LOG_DISABLED = os_log_t(None, None, None)  # type: ignore
+OS_LOG_DISABLED = os_log_t(None, None, None)
 OS_LOG_DISABLED._description = '<os_log_t (OS_LOG_DISABLED)>'
 
 OS_LOG_TYPE_DEFAULT = _pyoslog.OS_LOG_TYPE_DEFAULT  # type: int

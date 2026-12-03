@@ -27,7 +27,6 @@ def get_log_store(test_case, test_description):
     not possible. Reading back messages requires pyobjc's OSLog wrappers, which in turn require macOS 12 or later."""
     supported_macos = macos_version() >= (12,)
     try:
-        # noinspection PyUnresolvedReferences
         import OSLog
         if not supported_macos:
             raise ImportError('unsupported macOS version for testing')

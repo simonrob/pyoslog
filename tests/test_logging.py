@@ -6,7 +6,6 @@ import packaging.version
 try:
     import importlib.metadata as importlib_metadata  # get package version numbers - available in stdlib from python 3.8
 except ImportError:
-    # noinspection PyUnresolvedReferences
     import importlib_metadata
 
 import pyoslog

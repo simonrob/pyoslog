@@ -1,0 +1,205 @@
+name: Build, test and publish
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]  # pushing a version tag (e.g., v1.3.0) builds, tests and uploads to PyPI
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      testpypi:
+        description: Upload the built packages to TestPyPI
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # build provenance is attested only for packages that are published (releases and TestPyPI uploads), not every build
+  ATTEST: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.testpypi) }}
+
+jobs:
+  check:
+    name: Type-check and build documentation
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install . mypy -r docs/requirements.txt
+      - run: python -m mypy pyoslog
+      - run: make -C docs html
+        env:
+          SPHINXOPTS: -q
+
+  sdist:
+    name: Source distribution
+    # MANIFEST.in always includes the C extension source, so this does not need to run on macOS
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # to sign build provenance attestations
+      attestations: write  # to store build provenance attestations
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Check that the tag we triggered by matches the package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(python -c "exec(open('pyoslog/__version__.py').read()); print(__version__)")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pyoslog/__version__.py ($version)"
+            exit 1
+          fi
+      - run: python -m pip install build
+      - run: python -m build --sdist
+      - name: Attest build provenance
+        if: env.ATTEST == 'true'
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
+  wheels:
+    name: Wheel for (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - os: macos-15-intel
+            arch: x86_64
+            deployment-target: '10.12'  # the minimum macOS version that has unified logging
+          - os: macos-15
+            arch: arm64
+            deployment-target: '11.0'  # the first macOS version on Apple Silicon
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write  # to sign build provenance attestations
+      attestations: write  # to store build provenance attestations
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enable debug-level logging (needed for full test coverage)
+        run: |
+          sudo log config --mode 'level:debug' --subsystem 'ac.robinson.pyoslog'
+          sudo log config --mode 'level:debug'
+      - uses: pypa/cibuildwheel@v4.3.5
+        env:
+          # pyoslog uses the stable Python ABI, so a single cp36-abi3 wheel built with any supported Python version
+          # works with all Python versions from 3.6 onwards
+          # we build (and run an initial test) with Python 3.9 because it is the earliest version that supports both
+          # architectures and all tests; the test job installs and tests this wheel on every other supported version
+          CIBW_BUILD: cp39-*
+          CIBW_ARCHS: ${{ matrix.arch }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment-target }}
+          CIBW_TEST_REQUIRES: packaging pyobjc-framework-OSLog
+          CIBW_TEST_SOURCES: tests
+          CIBW_TEST_COMMAND: cd tests && python -m unittest -v
+      - name: Attest build provenance
+        if: env.ATTEST == 'true'
+        uses: actions/attest@v4
+        with:
+          subject-path: wheelhouse/*.whl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.arch }}
+          path: wheelhouse/*.whl
+
+  test:
+    name: Test (Python ${{ matrix.python }}, ${{ matrix.os }})
+    needs: wheels
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-15, macos-26 ]
+        python: [ '3.8', '3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15' ]
+        include:
+          # Python 3.6 and 3.7 are only available for Intel Macs
+          - os: macos-15-intel
+            python: '3.6'
+          - os: macos-15-intel
+            python: '3.7'
+          - os: macos-15-intel
+            python: '3.15'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Enable debug-level logging (needed for full test coverage)
+        run: |
+          sudo log config --mode 'level:debug' --subsystem 'ac.robinson.pyoslog'
+          sudo log config --mode 'level:debug'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheel-*
+          merge-multiple: true
+          path: dist
+      - name: Install the built wheel and test dependencies
+        # pyobjc (used to read back log messages) is not available for Python < 3.9, so those versions run fewer tests
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-index --only-binary :all: --find-links dist pyoslog
+          python -m pip install packaging "importlib_metadata; python_version < '3.8'" \
+            "pyobjc-framework-OSLog; python_version >= '3.9'"
+      - run: cd tests && python -m unittest -v
+
+  publish-testpypi:
+    name: Upload to TestPyPI
+    needs: [ check, sdist, wheels, test ]
+    if: github.event_name == 'workflow_dispatch' && inputs.testpypi
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/pyoslog/
+    permissions:
+      id-token: write  # for PyPI trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    name: Upload to PyPI
+    needs: [ check, sdist, wheels, test ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pyoslog/
+    permissions:
+      id-token: write  # for PyPI trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+      # no need to trigger Read the Docs here - its GitHub webhook rebuilds the documentation on every push
+
+  github-release:
+    name: Create draft GitHub release
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # to create the release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          path: dist
+      # created as a draft (with the built packages attached and notes generated from recent commits); published manually
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

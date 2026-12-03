@@ -71,7 +71,7 @@ static int convert_log_type(PyObject *py_type, void *result) {
 
 PyDoc_STRVAR(os_log_with_type_doc,
              "Sends a message at a specific logging level, such as default, info, debug, error, or fault, to the "
-             "logging system. The message must be a UTF-8 encoded bytes object without null bytes."
+             "logging system. The message must be a UTF-8 encoded bytes object without null bytes. "
              "See: https://developer.apple.com/documentation/os/os_log_with_type");
 
 static PyObject *py_os_log_with_type(PyObject *Py_UNUSED(self), PyObject *args) {

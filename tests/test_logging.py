@@ -58,6 +58,12 @@ class TestValidation(unittest.TestCase):
         pyoslog.os_log_with_type(pyoslog.OS_LOG_DEFAULT, pyoslog.OS_LOG_TYPE_FAULT, message)
         str_method.assert_called_once()
 
+    def test_unencodable_messages(self):
+        # characters that cannot be passed to os_log directly are escaped rather than raising exceptions
+        for message in ['null\0character', 'lone \ud800 surrogate', '\0', '']:
+            pyoslog.log(message)
+            pyoslog.os_log_with_type(self.log, pyoslog.OS_LOG_TYPE_DEFAULT, message)
+
 
 class TestLogging(unittest.TestCase):
     def setUp(self):
@@ -221,6 +227,18 @@ class TestLogging(unittest.TestCase):
         pyoslog.log(*sent_message)
         received_message = pyoslog_test_globals.get_latest_log_message(self.log_store)
         self.assertEqual(received_message.composedMessage(), ' '.join(map(str, sent_message)))
+
+    def test_special_characters(self):
+        messages = [
+            ('Unicode: héllo wörld – 日本語 🐍', 'Unicode: héllo wörld – 日本語 🐍'),
+            ('Null\0character', 'Null\\x00character'),  # escaped rather than truncating the message or raising
+            ('Lone \ud800 surrogate', 'Lone \\ud800 surrogate'),  # escaped rather than raising UnicodeEncodeError
+            ('Format specifiers %s %d %{public}@', 'Format specifiers %s %d %{public}@'),
+        ]
+        for sent_message, expected_message in messages:
+            pyoslog.log(sent_message)
+            received_message = pyoslog_test_globals.get_latest_log_message(self.log_store)
+            self.assertEqual(received_message.composedMessage(), expected_message)
 
     @unittest.skip('test_strings, used for testing with potentially problematic strings. '
                    'See, e.g., https://github.com/minimaxir/big-list-of-naughty-strings '

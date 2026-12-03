@@ -71,15 +71,17 @@ static int convert_log_type(PyObject *py_type, void *result) {
 
 PyDoc_STRVAR(os_log_with_type_doc,
              "Sends a message at a specific logging level, such as default, info, debug, error, or fault, to the "
-             "logging system. See: https://developer.apple.com/documentation/os/os_log_with_type");
+             "logging system. The message must be a UTF-8 encoded bytes object without null bytes."
+             "See: https://developer.apple.com/documentation/os/os_log_with_type");
 
 static PyObject *py_os_log_with_type(PyObject *Py_UNUSED(self), PyObject *args) {
   os_log_t log;
   os_log_type_t log_type;
   const char *log_message;
 
-  // automatically sets an exception on failure
-  if (!PyArg_ParseTuple(args, "O&O&s", convert_log_object, &log, convert_log_type, &log_type, &log_message)) {
+  // automatically sets an exception on failure (including for messages that contain null bytes - the Python wrapper
+  // escapes these before calling, but we check here as a fallback)
+  if (!PyArg_ParseTuple(args, "O&O&y", convert_log_object, &log, convert_log_type, &log_type, &log_message)) {
     return NULL;
   }
 

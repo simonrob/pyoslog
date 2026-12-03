@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
             return False
 
         @staticmethod
-        def os_log_with_type(log_object: Any, log_type: int, message: str) -> None:
+        def os_log_with_type(log_object: Any, log_type: int, message: bytes) -> None:
             pass
 
 # the module's public interface (note: os_log_t is intentionally excluded; it is only ever created by pyoslog itself)
@@ -73,6 +73,12 @@ def _get_native_log_object(log_object: os_log_t) -> Any:
     return log_object._log_object
 
 
+def _encode_message(message: str) -> bytes:
+    # the native method requires a C string, so we escape (rather than fail on) null characters and those that cannot be
+    # encoded as UTF-8 (i.e., surrogates)
+    return message.encode('utf-8', 'backslashreplace').replace(b'\0', b'\\x00')
+
+
 def os_log_create(subsystem: str, category: str) -> os_log_t:
     """Creates a custom log object.
     See the `native method documentation <https://developer.apple.com/documentation/os/1643744-os_log_create>`_."""
@@ -105,7 +111,7 @@ def os_log_with_type(log_object: os_log_t, log_type: int, *message: Any) -> None
     # the native os_log_with_type discards messages of disabled types, so we check first to skip sending messages that
     # would not be used (note: this step also validates log_type, so invalid types raise an exception regardless)
     if _pyoslog.os_log_type_enabled(native_log_object, log_type):
-        _pyoslog.os_log_with_type(native_log_object, log_type, ' '.join(map(str, message)))
+        _pyoslog.os_log_with_type(native_log_object, log_type, _encode_message(' '.join(map(str, message))))
 
 
 def os_log(log_object: os_log_t, *message: Any) -> None:

@@ -80,6 +80,13 @@ class TestHandlerSetup(unittest.TestCase):
             self.logger.error('Handler message that cannot be sent')
             handle_error.assert_called_once()
 
+        # messages that cannot be passed to os_log directly are escaped, so they do not lead to errors
+        self.handler._log_object = pyoslog.OS_LOG_DEFAULT
+        # noinspection unresolved-references
+        with mock.patch.object(self.handler, 'handleError') as handle_error:
+            self.logger.error('Handler message with a null\0character and a lone \ud800 surrogate')
+            handle_error.assert_not_called()
+
     def test_disabled_messages_not_formatted(self):
         formatter = CountingFormatter()
         self.handler.setFormatter(formatter)
@@ -131,6 +138,11 @@ class TestHandler(unittest.TestCase):
                 log_level, expected_type.value, expected_type)
             self.logger.log(log_level, sent_message)
             self.assert_latest_message(sent_message, expected_type)
+
+    def test_emit_special_characters(self):
+        self.logger.error('Handler message with a null\0character')
+        self.assert_latest_message('Handler message with a null\\x00character',
+                                   pyoslog_test_globals.TestLogTypes.OS_LOG_TYPE_ERROR)
 
     def assert_latest_message(self, sent_message, log_type):
         received_message = pyoslog_test_globals.get_latest_log_message(self.log_store)

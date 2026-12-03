@@ -117,6 +117,10 @@ The pyoslog module handles this for you – there is no need to `del` or release
 As noted above, while the macOS `os_log` API allows use of a format string with many methods, this parameter is required to be a C string literal.
 As a result, pyoslog hardcodes all format strings to `"%{public}s"`.
 
+Messages are passed to the macOS unified logging system as C strings.
+As a result, any null characters are automatically escaped (as `\x00`) to avoid truncating the output.
+Similarly, any characters that cannot be encoded as UTF-8 (i.e., surrogates) are also escaped.
+
 
 ## Testing
 The pyoslog module's tests require the [pyobjc OSLog framework wrappers](https://pypi.org/project/pyobjc-framework-OSLog/) and the [storeWithScope initialiser](https://developer.apple.com/documentation/oslog/oslogstore/3548057-storewithscope) in order to verify output so, as a result, the full test suite can only be run on macOS 12 or later (tests that do not verify output are run on all supported macOS versions).

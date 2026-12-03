@@ -87,6 +87,19 @@ class TestHandlerSetup(unittest.TestCase):
             self.logger.error('Handler message with a null\0character and a lone \ud800 surrogate')
             handle_error.assert_not_called()
 
+    def test_emit_recursion_errors_raised(self):
+        # verify that we re-raise RecursionError rather than handling it, to avoid a cascade
+        class RecursionFormatter(logging.Formatter):
+            def format(self, record):
+                raise RecursionError('maximum recursion depth exceeded')
+
+        self.handler.setFormatter(RecursionFormatter())
+        # noinspection unresolved-references
+        with mock.patch.object(self.handler, 'handleError') as handle_error:
+            with self.assertRaises(RecursionError):
+                self.logger.error('Handler message that causes a RecursionError')
+            handle_error.assert_not_called()
+
     def test_disabled_messages_not_formatted(self):
         formatter = CountingFormatter()
         self.handler.setFormatter(formatter)

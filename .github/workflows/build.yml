@@ -16,6 +16,8 @@ permissions:
   contents: read
 
 env:
+  # avoid "new release of pip is available" notices for old Python versions that are incorrectly outputted as errors
+  PIP_DISABLE_PIP_VERSION_CHECK: 1
   # build provenance is attested only for packages that are published (releases and TestPyPI uploads), not every build
   ATTEST: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.testpypi) }}
 
